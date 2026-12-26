@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@upstash/redis": "^1.41.1",
+    "firebase": "^13.5.1",
     "firebase-admin": "^14.7.0",
     "lucide-svelte": "^0.468.0",
     "svelte": "^5.0.0"

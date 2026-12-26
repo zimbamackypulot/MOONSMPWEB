@@ -1,0 +1,33 @@
+rules_version = '2';
+// Paste into Firebase console → Firestore Database → Rules → Publish.
+// Change the admin email below if you use another one (must match VITE_ADMIN_EMAIL).
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signedIn() { return request.auth != null; }
+    function profile() { return get(/databases/$(db)/documents/users/$(request.auth.uid)).data; }
+    function hasProfile() { return signedIn() && exists(/databases/$(db)/documents/users/$(request.auth.uid)); }
+    function isAdmin() { return hasProfile() && profile().role == 'Admin'; }
+
+    // Accounts: everyone starts as Viewer; only the admin email may register as Admin.
+    match /users/{uid} {
+      allow get: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.role == (request.auth.token.email == 'luckyboyph18@gmail.com' ? 'Admin' : 'Viewer')
+        && request.resource.data.keys().hasOnly(['email', 'displayName', 'role', 'createdAt']);
+      allow update: if isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role']);
+      allow delete: if isAdmin() && request.auth.uid != uid;
+    }
+
+    // Portal data (one document per list). Public can read (landing page) and send inquiries.
+    match /state/{key} {
+      allow read: if true;
+      allow write: if hasProfile() || key in ['inquiries', 'mails'];
+    }
+
+    // Admin "Reset demo data" signal, and online-count heartbeats.
+    match /meta/{doc} { allow read: if true; allow write: if isAdmin(); }
+    match /presence/{id} { allow read, write: if true; }
+  }
+}
