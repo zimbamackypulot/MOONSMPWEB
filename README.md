@@ -4,8 +4,11 @@ Svelte 5 + Vite + Tailwind. `npm run dev` runs everything locally (file storage 
 
 ## Deploy on Vercel
 1. Import this repo in Vercel (framework preset: Vite).
-2. Storage tab → add **Upstash Redis** (Marketplace). It injects `KV_REST_API_URL` / `KV_REST_API_TOKEN` (or `UPSTASH_REDIS_REST_*`).
+2. Database — pick one:
+   - **Firebase (Firestore):** Firebase console → Project settings → Service accounts → *Generate new private key*. Paste the whole JSON (any layout) into a Vercel env var `FIREBASE_SERVICE_ACCOUNT`. Enable Firestore (production mode; the server uses the Admin SDK, so rules can stay locked).
+   - **Upstash Redis:** Storage tab → add Upstash Redis (injects `KV_REST_API_URL` / `KV_REST_API_TOKEN`).
+   Firebase is used whenever `FIREBASE_SERVICE_ACCOUNT` is set.
 3. Settings → Environment Variables → `ADMIN_EMAIL` = the email that should become Admin (that email gets Admin when it registers; without it, the first person to register becomes Admin).
 4. Redeploy, then register that email.
 
-Realtime on Vercel uses 2.5 s polling (serverless can't keep connections open). Backend code is shared: `server/core.ts`.
+Realtime on Vercel uses 2.5 s polling every 4 s (serverless can't keep connections open). Backend code is shared: `server/core.ts`.

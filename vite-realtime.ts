@@ -40,7 +40,7 @@ export function realtime(): Plugin {
     resetState: async () => { state = {}; for (const k of Object.keys(ver)) delete ver[k]; epoch++; persist('state'); },
     versions: async () => ({ ver, epoch }),
     getAttempt: async k => attempts.get(k) ?? null, putAttempt: async (k, a) => { attempts.set(k, a); }, delAttempt: async k => { attempts.delete(k); },
-    touch: async cid => { seen.set(cid, Date.now()); return clients.size; }
+    touch: async () => clients.size
   };
 
   const readBody = (req: IncomingMessage, max = 15e6) => new Promise<string>((resolve, reject) => {

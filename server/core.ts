@@ -24,7 +24,7 @@ export interface Store {
   versions(): Promise<{ ver: Record<string, number>; epoch: number }>;
   getAttempt(k: string): Promise<Attempt | null>; putAttempt(k: string, a: Attempt): Promise<void>; delAttempt(k: string): Promise<void>;
   /** records that a client is online and returns the number of online clients */
-  touch(cid: string): Promise<number>;
+  touch(cid: string, write: boolean): Promise<number>;
 }
 export interface Hooks { onUpdate?(key: string, value: unknown): void; onReset?(): void }
 export interface Req { method: string; url: string; headers: Record<string, string | undefined>; ip: string; body: string }
@@ -155,7 +155,7 @@ export async function handle(req: Req, store: Store, hooks: Hooks = {}): Promise
     if (url === '/api/state' && req.method === 'GET') {
       if (query.get('meta')) {
         const { ver, epoch } = await store.versions();
-        const presence = await store.touch(query.get('cid') || req.ip);
+        const presence = await store.touch(query.get('cid') || req.ip, query.get('p') === '1');
         return json(200, { mode: store.mode, ver, epoch, presence });
       }
       return json(200, await store.getState());

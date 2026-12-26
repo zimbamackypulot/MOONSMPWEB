@@ -28,10 +28,11 @@ function apply(key: string, value: unknown) {
 function wipeAndReload() { Object.keys(localStorage).filter(k => k.startsWith('moon-dims:')).forEach(k => localStorage.removeItem(k)); location.reload(); }
 
 /** Serverless hosting cannot hold a live connection open, so ask for changed keys every couple of seconds. */
+let ticks = 0;
 async function poll() {
   try {
     if (document.hidden) return;
-    const m = await (await fetch(`/api/state?meta=1&cid=${cid}`)).json();
+    const m = await (await fetch(`/api/state?meta=1&cid=${cid}${ticks++ % 5 === 0 ? '&p=1' : ''}`)).json();
     live.set(true); presence.set(m.presence ?? 0);
     if (epoch !== null && m.epoch !== epoch) { wipeAndReload(); return; }
     epoch = m.epoch;
@@ -48,13 +49,13 @@ async function start() {
   if (started || typeof window === 'undefined') return; started = true;
   let mode = 'sse';
   try {
-    const m = await (await fetch(`/api/state?meta=1&cid=${cid}`)).json();
+    const m = await (await fetch(`/api/state?meta=1&p=1&cid=${cid}`)).json();
     if (!m || typeof m.mode !== 'string') throw new Error('no backend');
     mode = m.mode; epoch = m.epoch; Object.assign(known, m.ver);
     const remote: Record<string, unknown> = await (await fetch('/api/state')).json();
     for (const [key, e] of entries) { if (key in remote) apply(key, remote[key]); else push(key, e.last); }   // seed server with local data
   } catch { started = false; live.set(false); setTimeout(start, 4000); return; }
-  if (mode === 'poll') { live.set(true); setInterval(poll, 2500); document.addEventListener('visibilitychange', poll); return; }
+  if (mode === 'poll') { live.set(true); setInterval(poll, 4000); document.addEventListener('visibilitychange', poll); return; }
   es = new EventSource('/api/events');
   es.onopen = () => live.set(true);
   es.onerror = () => live.set(false);   // EventSource retries by itself

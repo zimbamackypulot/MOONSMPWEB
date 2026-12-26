@@ -28,10 +28,10 @@ export function redisStore(): Store {
     getAttempt: async k => parse<Attempt | null>(await r.get(`moon:att:${k}`), null),
     putAttempt: async (k, a) => { await r.set(`moon:att:${k}`, JSON.stringify(a), { ex: 300 }); },
     delAttempt: async k => { await r.del(`moon:att:${k}`); },
-    touch: async cid => {
+    touch: async (cid, write) => {
       const now = Date.now();
-      await r.zadd('moon:presence', { score: now, member: cid });
-      await r.zremrangebyscore('moon:presence', 0, now - 12000);
+      if (write) await r.zadd('moon:presence', { score: now, member: cid });
+      await r.zremrangebyscore('moon:presence', 0, now - 45000);
       return (await r.zcard('moon:presence')) as number;
     }
   };
