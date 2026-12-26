@@ -114,6 +114,21 @@ export async function handle(req: Req, store: Store, hooks: Hooks = {}): Promise
         }
         await store.delAttempt(key); await startSession(u); return json(200, { user: pub(u) });
       }
+      if (url === '/api/auth/password' && req.method === 'POST') {
+        if (!me) return json(401, { error: 'Please log in' });
+        const b = JSON.parse(req.body || '{}'); const current = String(b.current ?? ''), next = String(b.next ?? '');
+        const key = `pw|${me.email}`; const a = await store.getAttempt(key);
+        if (a && a.reset > Date.now() && a.n >= 5) return json(429, { error: 'Too many attempts. Try again in a few minutes.' });
+        const ok = crypto.timingSafeEqual(Buffer.from(await hashPw(current, Buffer.from(me.salt, 'hex')), 'hex'), Buffer.from(me.hash, 'hex'));
+        if (!ok) { await store.putAttempt(key, a && a.reset > Date.now() ? { n: a.n + 1, reset: a.reset } : { n: 1, reset: Date.now() + 5 * 60000 }); return json(400, { error: 'Current password is incorrect' }); }
+        if (next.length < 8 || next.length > 128) return json(400, { error: 'New password must be at least 8 characters' });
+        if (next === current) return json(400, { error: 'New password must be different' });
+        await store.delAttempt(key);
+        const salt = crypto.randomBytes(16); me.salt = salt.toString('hex'); me.hash = await hashPw(next, salt);
+        await store.putUsers(users);
+        await store.delSessionsOf(me.email); await startSession(me);   // sign out other devices, keep this one
+        return json(200, { ok: true });
+      }
       if (!me) return json(401, { error: 'Please log in' });
       if (me.role !== 'Admin') return json(403, { error: 'Admins only' });
       if (url === '/api/auth/users' && req.method === 'GET') return json(200, { users: users.map(u => ({ ...pub(u), createdAt: u.createdAt })) });

@@ -24,6 +24,7 @@ export async function loadSession() {
 export async function login(email: string, password: string) { const r = await call<{ user: AuthUser }>('POST', '/api/auth/login', { email, password }); user.set(r.user); return r.user; }
 export async function register(displayName: string, email: string, password: string) { const r = await call<{ user: AuthUser }>('POST', '/api/auth/register', { displayName, email, password }); user.set(r.user); return r.user; }
 export async function logout() { try { await call('POST', '/api/auth/logout'); } finally { user.set(null); } }
+export const changePassword = (current: string, next: string) => call('POST', '/api/auth/password', { current, next });
 export const listUsers = async () => (await call<{ users: AccountRow[] }>('GET', '/api/auth/users')).users;
 export const setUserRole = (email: string, role: Role) => call('PATCH', `/api/auth/users/${encodeURIComponent(email)}`, { role });
 export const deleteUser = (email: string) => call('DELETE', `/api/auth/users/${encodeURIComponent(email)}`);
