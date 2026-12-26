@@ -1,6 +1,14 @@
 import { handle } from '../server/core.js';
 import { redisStore } from '../server/redis-store.js';
 
+/** vercel.json rewrites /api/x/y to /api?p=x/y; rebuild the original URL (or keep it if it was not rewritten). */
+function realUrl(raw: string): string {
+  const u = new URL(raw, 'http://local'); const p = u.searchParams.get('p');
+  if (p === null) return raw;
+  u.searchParams.delete('p'); const q = u.searchParams.toString();
+  return `/api/${p}${q ? `?${q}` : ''}`;
+}
+
 let store: ReturnType<typeof redisStore> | undefined;
 
 /** Single serverless entry for every /api/* route on Vercel. */
@@ -9,7 +17,7 @@ export default async function (req: any, res: any) {
   try {
     store ??= redisStore();
     const fwd = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
-    const r = await handle({ method: req.method, url: req.url, headers: req.headers, ip: fwd || req.socket?.remoteAddress || '', body: raw }, store);
+    const r = await handle({ method: req.method, url: realUrl(req.url), headers: req.headers, ip: fwd || req.socket?.remoteAddress || '', body: raw }, store);
     if (!r) { res.status(404).json({ error: 'not found' }); return; }
     for (const [k, v] of Object.entries(r.headers)) res.setHeader(k, v);
     res.status(r.status).send(r.body);
